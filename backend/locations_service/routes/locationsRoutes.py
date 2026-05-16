@@ -7,20 +7,17 @@ locations_bp = Blueprint("locations_bp", __name__)
 @locations_bp.route("/", methods=["GET"])
 @token_required
 def get_locations_route():
-    result, status_code = get_all_locations()
+    name = request.args.get("name")
+    if name:
+        result, status_code = get_location_by_name(name)
+    else:
+        result, status_code = get_all_locations()
     return jsonify(result), status_code
 
 @locations_bp.route("/<int:location_id>", methods=["GET"])
 @token_required
 def get_location_route(location_id):
     result, status_code = get_location_by_id(location_id)
-    return jsonify(result), status_code
-
-@locations_bp.route("/search", methods=["GET"])
-@token_required
-def search_location_route():
-    name = request.args.get("name")
-    result, status_code = get_location_by_name(name)
     return jsonify(result), status_code
 
 @locations_bp.route("/", methods=["POST"])

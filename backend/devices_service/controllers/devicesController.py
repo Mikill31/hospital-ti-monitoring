@@ -2,6 +2,7 @@ from models.devicesModel import Device, DeviceType
 from extensions import db
 import requests
 from config import Config
+from flask import request
 
 def get_all_devices():
     devices = Device.query.order_by(Device.id.asc()).all()
@@ -31,22 +32,17 @@ def create_device(data):
     if not DeviceType.query.get(device_type_id):
         return {"error": "Device type not found"}, 404
 
-     # VALIDAR LOCATION EN MICROSERVICIO
     try:
-
+        headers = {'Authorization': request.headers.get('Authorization')}
         location_response = requests.get(
             f"{Config.LOCATIONS_SERVICE_URL}/locations/{location_id}",
+            headers=headers,
             timeout=5
         )
-
         if location_response.status_code != 200:
             return {"error": "Location not found"}, 404
-
     except requests.exceptions.RequestException:
-        return {
-            "error": "Locations service unavailable"
-        }, 503
-
+        return {"error": "Locations service unavailable"}, 503
 
     new_device = Device(
         name=name,
@@ -56,11 +52,9 @@ def create_device(data):
         device_type_id=device_type_id,
         location_id=location_id
     )
-
     db.session.add(new_device)
     db.session.commit()
-
-    return {"message": "Device created successfully", "device": serialize_device(new_device)}, 200
+    return {"message": "Device created successfully", "device": serialize_device(new_device)}, 201
 
 def update_device(device_id, data):
     device = Device.query.get(device_id)
@@ -80,9 +74,17 @@ def update_device(device_id, data):
     if not DeviceType.query.get(device_type_id):
         return {"error": "Device type not found"}, 404
 
-    location_response = requests.get(f"{Config.LOCATIONS_SERVICE_URL}/locations/{location_id}")
-    if location_response.status_code == 404:
-        return {"error": "Location not found"}, 404
+    try:
+        headers = {'Authorization': request.headers.get('Authorization')}
+        location_response = requests.get(
+            f"{Config.LOCATIONS_SERVICE_URL}/locations/{location_id}",
+            headers=headers,
+            timeout=5
+        )
+        if location_response.status_code != 200:
+            return {"error": "Location not found"}, 404
+    except requests.exceptions.RequestException:
+        return {"error": "Locations service unavailable"}, 503
 
     device.name = name
     device.ip_address = ip_address
@@ -115,9 +117,17 @@ def patch_device(device_id, data):
             return {"error": "Device type not found"}, 404
         device.device_type_id = data["device_type_id"]
     if "location_id" in data:
-        location_response = requests.get(f"{Config.LOCATIONS_SERVICE_URL}/locations/{data['location_id']}", timeout=5)
-        if location_response.status_code == 404:
-            return {"error": "Location not found"}, 404
+        try:
+            headers = {'Authorization': request.headers.get('Authorization')}
+            location_response = requests.get(
+                f"{Config.LOCATIONS_SERVICE_URL}/locations/{data['location_id']}",
+                headers=headers,
+                timeout=5
+            )
+            if location_response.status_code != 200:
+                return {"error": "Location not found"}, 404
+        except requests.exceptions.RequestException:
+            return {"error": "Locations service unavailable"}, 503
         device.location_id = data["location_id"]
 
     db.session.commit()
